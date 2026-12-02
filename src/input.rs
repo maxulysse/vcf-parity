@@ -125,10 +125,11 @@ pub fn open_pair(path_a: &str, path_b: &str, mapped: &[(String, String)]) -> io:
     let names = |h: &vcf::Header| -> Vec<String> { h.sample_names().iter().cloned().collect() };
     let (mut names_a, mut names_b) = (names(&header_a), names(&header_b));
     // A `--sample A=B` pair gets the name `A=B` in both files, so it pairs by name like any other.
-    for (a, b) in mapped.iter().filter(|(a, b)| a != b) {
-        let label = format!("{a}={b}");
-        rename(&mut names_a, a, &label, "first")?;
-        rename(&mut names_b, b, &label, "second")?;
+    for (a, b) in mapped {
+        let pair = format!("{a}={b}");
+        let label = if a == b { a } else { &pair };
+        rename(&mut names_a, a, label, &pair, "first")?;
+        rename(&mut names_b, b, label, &pair, "second")?;
     }
     let shared_samples: Vec<String> = names_a
         .iter()
@@ -166,11 +167,13 @@ pub fn parse_sample(arg: &str) -> Result<(String, String), String> {
     }
 }
 
-fn rename(names: &mut [String], from: &str, to: &str, file: &str) -> io::Result<()> {
+fn rename(names: &mut [String], from: &str, to: &str, pair: &str, file: &str) -> io::Result<()> {
     let name = names.iter_mut().find(|n| *n == from).ok_or_else(|| {
         io::Error::new(
             io::ErrorKind::InvalidInput,
-            format!("--sample: no sample {from} in the {file} file, or it is already paired"),
+            format!(
+                "--sample {pair}: no sample {from} in the {file} file, or it is already paired"
+            ),
         )
     })?;
     *name = to.to_string();

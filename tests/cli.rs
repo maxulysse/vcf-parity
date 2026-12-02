@@ -259,7 +259,7 @@ fn sample_pairs_compare_samples_with_different_names() {
          chr20\t4000\tA\t<DEL>\t.\trecord\tmissing_in_a\t.\t.\n\
          chr21\t500\tT\t<DUP>\tS1=S2\tFORMAT/GT\tdiffers\t0/1\t0/0\n"
     );
-    for bad in ["S9=S2", "S1=S9", "S1"] {
+    for bad in ["S9=S2", "S1=S9", "S9=S9", "S1"] {
         let out = vcf_parity(&["--sample", bad, "tests/data/a.vcf", "tests/data/b.vcf"]);
         assert_eq!(out.status.code(), Some(2), "{bad}");
     }
