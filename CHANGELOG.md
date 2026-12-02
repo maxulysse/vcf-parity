@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- README lists vcfcmp among accuracy tools
+- [#16](https://github.com/maxulysse/vcf-parity/pull/16) - README lists vcfcmp among accuracy tools
 - [#15](https://github.com/maxulysse/vcf-parity/pull/15) - CI: Dependabot with auto-merge, `cargo fmt` and `clippy` as prek hooks
 
 ## [0.2.1](https://github.com/maxulysse/vcf-parity/releases/tag/0.2.1) - Genbu God Cloth
