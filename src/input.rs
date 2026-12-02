@@ -102,10 +102,8 @@ pub struct Inputs {
     pub a: Input,
     pub b: Input,
     pub order: ContigOrder,
-    /// Samples of each file left without a partner.
-    pub unpaired_a: Vec<String>,
-    pub unpaired_b: Vec<String>,
-    /// Name of each sample pair: the shared name, or `A=B` for a `--sample` pair with different names.
+    pub names_a: Vec<String>,
+    pub names_b: Vec<String>,
     pub shared_samples: Vec<String>,
     /// Header types of each INFO and FORMAT key, from both files, keyed as `INFO/<key>` or `FORMAT/<key>`.
     pub declared_types: HashMap<String, Vec<String>>,
@@ -125,32 +123,36 @@ pub fn open_pair(path_a: &str, path_b: &str, mapped: &[(String, String)]) -> io:
     }
 
     let names = |h: &vcf::Header| -> Vec<String> { h.sample_names().iter().cloned().collect() };
-    let (names_a, names_b) = (names(&header_a), names(&header_b));
-    let pairs = pair_samples(&names_a, &names_b, mapped)
-        .map_err(|message| io::Error::new(io::ErrorKind::InvalidInput, message))?;
-    let columns_a: Vec<usize> = pairs.iter().map(|p| p.0).collect();
-    let columns_b: Vec<usize> = pairs.iter().map(|p| p.1).collect();
-    let unpaired = |names: &[String], columns: &[usize]| -> Vec<String> {
-        (0..names.len())
-            .filter(|i| !columns.contains(i))
-            .map(|i| names[i].clone())
-            .collect()
-    };
-    let input = |path: &str, reader, sample_columns| Input {
+    let (mut names_a, mut names_b) = (names(&header_a), names(&header_b));
+    // A `--sample A=B` pair gets the name `A=B` in both files, so it pairs by name like any other.
+    for (a, b) in mapped.iter().filter(|(a, b)| a != b) {
+        let label = format!("{a}={b}");
+        rename(&mut names_a, a, &label, "first")?;
+        rename(&mut names_b, b, &label, "second")?;
+    }
+    let shared_samples: Vec<String> = names_a
+        .iter()
+        .filter(|n| names_b.contains(n))
+        .cloned()
+        .collect();
+    let input = |path: &str, reader, names: &[String]| Input {
         path: path.to_string(),
         reader,
         line: String::new(),
-        sample_columns,
+        sample_columns: shared_samples
+            .iter()
+            .map(|s| names.iter().position(|n| n == s).unwrap())
+            .collect(),
         next: None,
         last_key: (0, 0),
     };
     Ok(Inputs {
-        unpaired_a: unpaired(&names_a, &columns_a),
-        unpaired_b: unpaired(&names_b, &columns_b),
-        a: input(path_a, reader_a, columns_a),
-        b: input(path_b, reader_b, columns_b),
+        a: input(path_a, reader_a, &names_a),
+        b: input(path_b, reader_b, &names_b),
         order,
-        shared_samples: pairs.into_iter().map(|p| p.2).collect(),
+        names_a,
+        names_b,
+        shared_samples,
         declared_types,
         header_differences,
     })
@@ -164,47 +166,15 @@ pub fn parse_sample(arg: &str) -> Result<(String, String), String> {
     }
 }
 
-/// Pairs the `--sample` pairs, then the other samples by name, in the order of the first file.
-/// Returns the column in a, the column in b and the name of each pair.
-fn pair_samples(
-    names_a: &[String],
-    names_b: &[String],
-    mapped: &[(String, String)],
-) -> Result<Vec<(usize, usize, String)>, String> {
-    let mut pairs: Vec<(usize, usize, String)> = Vec::new();
-    for (a, b) in mapped {
-        let column = |names: &[String], name: &str, file: &str| {
-            names
-                .iter()
-                .position(|n| n == name)
-                .ok_or_else(|| format!("--sample {a}={b}: no sample {name} in the {file} file"))
-        };
-        let (i, j) = (column(names_a, a, "first")?, column(names_b, b, "second")?);
-        if pairs.iter().any(|p| p.0 == i || p.1 == j) {
-            return Err(format!("--sample {a}={b}: {a} or {b} is already paired"));
-        }
-        pairs.push((
-            i,
-            j,
-            if a == b {
-                a.clone()
-            } else {
-                format!("{a}={b}")
-            },
-        ));
-    }
-    for (i, name) in names_a.iter().enumerate() {
-        if pairs.iter().any(|p| p.0 == i) {
-            continue;
-        }
-        if let Some(j) = names_b.iter().position(|n| n == name)
-            && !pairs.iter().any(|p| p.1 == j)
-        {
-            pairs.push((i, j, name.clone()));
-        }
-    }
-    pairs.sort_by_key(|p| p.0);
-    Ok(pairs)
+fn rename(names: &mut [String], from: &str, to: &str, file: &str) -> io::Result<()> {
+    let name = names.iter_mut().find(|n| *n == from).ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("--sample: no sample {from} in the {file} file, or it is already paired"),
+        )
+    })?;
+    *name = to.to_string();
+    Ok(())
 }
 
 fn declare_types(header: &vcf::Header, types: &mut HashMap<String, Vec<String>>) {
@@ -392,32 +362,6 @@ mod tests {
             error
                 .to_string()
                 .contains("expected at least 8 columns, got 7")
-        );
-    }
-
-    #[test]
-    fn pairs_mapped_samples_then_names() {
-        let names = |n: &[&str]| -> Vec<String> { n.iter().map(|s| s.to_string()).collect() };
-        let (a, b) = (names(&["S1", "S2", "S3"]), names(&["S3", "X", "S1"]));
-        let mapped = [("S1".to_string(), "X".to_string())];
-        assert_eq!(
-            pair_samples(&a, &b, &mapped).unwrap(),
-            [(0, 1, "S1=X".to_string()), (2, 0, "S3".to_string())]
-        );
-        let twice = [
-            ("S1".to_string(), "X".to_string()),
-            ("S2".to_string(), "X".to_string()),
-        ];
-        assert!(
-            pair_samples(&a, &b, &twice)
-                .unwrap_err()
-                .contains("already paired")
-        );
-        let unknown = [("S9".to_string(), "X".to_string())];
-        assert!(
-            pair_samples(&a, &b, &unknown)
-                .unwrap_err()
-                .contains("no sample S9 in the first file")
         );
     }
 

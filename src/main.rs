@@ -219,14 +219,14 @@ fn compare(report: &mut Report, inputs: &mut Inputs) -> io::Result<()> {
         a,
         b,
         order,
-        unpaired_a,
-        unpaired_b,
+        names_a,
+        names_b,
         header_differences,
         ..
     } = inputs;
     writeln!(report.out, "{COLUMNS}")?;
     report.header(header_differences)?;
-    report.samples(unpaired_a, unpaired_b)?;
+    report.samples(names_a, names_b)?;
 
     let mut block_a = a.block(order)?;
     let mut block_b = b.block(order)?;
