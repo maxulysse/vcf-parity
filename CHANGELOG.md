@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `--sample A=B` to compare samples with different names
+- [#14](https://github.com/maxulysse/vcf-parity/pull/14) - `--sample A=B` to compare samples with different names
 
 ## [0.2.1](https://github.com/maxulysse/vcf-parity/releases/tag/0.2.1) - Genbu God Cloth
 
