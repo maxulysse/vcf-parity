@@ -10,7 +10,7 @@ use std::process::ExitCode;
 
 use header::Difference;
 use ignore::Patterns;
-use input::{Inputs, Record, Scope, open_pair};
+use input::{Inputs, Record, Scope, open_pair, parse_sample};
 use pair::{Pair, pair_by};
 use tolerance::{Tolerance, Tolerances};
 
@@ -32,6 +32,9 @@ struct Cli {
     /// Skip fields matching PATTERN, repeatable: /-separated segments, * matches one segment, a pattern also matches every field below it
     #[arg(long = "ignore", value_name = "PATTERN")]
     ignore: Vec<String>,
+    /// Compare sample A of the first file with sample B of the second, repeatable; other samples pair by name
+    #[arg(long = "sample", value_name = "A=B", value_parser = parse_sample)]
+    samples: Vec<(String, String)>,
 }
 
 const COLUMNS: &str = "chrom\tpos\tref\talt\tsample\tfield\tkind\tvalue_a\tvalue_b";
@@ -185,7 +188,7 @@ impl Report {
 }
 
 fn run(cli: &Cli) -> io::Result<bool> {
-    let mut inputs = open_pair(&cli.a, &cli.b)?;
+    let mut inputs = open_pair(&cli.a, &cli.b, &cli.samples)?;
     let tolerances = Tolerances::new(&cli.tolerances, &inputs.declared_types)
         .map_err(|message| io::Error::new(io::ErrorKind::InvalidInput, message))?;
 

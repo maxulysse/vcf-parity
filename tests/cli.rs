@@ -237,6 +237,35 @@ fn ignore_patterns_skip_fields() {
 }
 
 #[test]
+fn sample_pairs_compare_samples_with_different_names() {
+    let out = vcf_parity(&[
+        "--sample",
+        "S1=S2",
+        "--ignore",
+        "FORMAT/GQ",
+        "tests/data/a.vcf",
+        "tests/data/b.vcf",
+    ]);
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        "chrom\tpos\tref\talt\tsample\tfield\tkind\tvalue_a\tvalue_b\n\
+         .\t.\t.\t.\tS1\tsample\tmissing_in_a\t.\tS1\n\
+         chr20\t1000\tA\t<DEL>\tS1=S2\tFORMAT/GT\tdiffers\t0/1\t0/0\n\
+         chr20\t2000\tG\t<INS>\t.\tQUAL\tdiffers\t30\t31\n\
+         chr20\t2000\tG\t<INS>\t.\tINFO/IMPRECISE\tmissing_in_b\ttrue\t.\n\
+         chr20\t2000\tG\t<INS>\tS1=S2\tFORMAT/GT\tdiffers\t1/1\t0/0\n\
+         chr20\t3000\tC\t<DEL>\t.\trecord\tmissing_in_b\t.\t.\n\
+         chr20\t4000\tA\t<DEL>\t.\trecord\tmissing_in_a\t.\t.\n\
+         chr21\t500\tT\t<DUP>\tS1=S2\tFORMAT/GT\tdiffers\t0/1\t0/0\n"
+    );
+    for bad in ["S9=S2", "S1=S9", "S9=S9", "S1"] {
+        let out = vcf_parity(&["--sample", bad, "tests/data/a.vcf", "tests/data/b.vcf"]);
+        assert_eq!(out.status.code(), Some(2), "{bad}");
+    }
+}
+
+#[test]
 fn reads_arguments_from_a_file() {
     let path = format!("{}/ignore.args", env!("CARGO_TARGET_TMPDIR"));
     std::fs::write(

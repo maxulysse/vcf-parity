@@ -110,7 +110,7 @@ pub struct Inputs {
     pub header_differences: Vec<header::Difference>,
 }
 
-pub fn open_pair(path_a: &str, path_b: &str) -> io::Result<Inputs> {
+pub fn open_pair(path_a: &str, path_b: &str, mapped: &[(String, String)]) -> io::Result<Inputs> {
     let (reader_a, header_a) = open(path_a)?;
     let (reader_b, header_b) = open(path_b)?;
 
@@ -123,7 +123,14 @@ pub fn open_pair(path_a: &str, path_b: &str) -> io::Result<Inputs> {
     }
 
     let names = |h: &vcf::Header| -> Vec<String> { h.sample_names().iter().cloned().collect() };
-    let (names_a, names_b) = (names(&header_a), names(&header_b));
+    let (mut names_a, mut names_b) = (names(&header_a), names(&header_b));
+    // A `--sample A=B` pair gets the name `A=B` in both files, so it pairs by name like any other.
+    for (a, b) in mapped {
+        let pair = format!("{a}={b}");
+        let label = if a == b { a } else { &pair };
+        rename(&mut names_a, a, label, &pair, "first")?;
+        rename(&mut names_b, b, label, &pair, "second")?;
+    }
     let shared_samples: Vec<String> = names_a
         .iter()
         .filter(|n| names_b.contains(n))
@@ -150,6 +157,27 @@ pub fn open_pair(path_a: &str, path_b: &str) -> io::Result<Inputs> {
         declared_types,
         header_differences,
     })
+}
+
+/// Parses `A=B`: sample A of the first file is compared with sample B of the second.
+pub fn parse_sample(arg: &str) -> Result<(String, String), String> {
+    match arg.split_once('=') {
+        Some((a, b)) if !a.is_empty() && !b.is_empty() => Ok((a.to_string(), b.to_string())),
+        _ => Err(format!("expected A=B, got '{arg}'")),
+    }
+}
+
+fn rename(names: &mut [String], from: &str, to: &str, pair: &str, file: &str) -> io::Result<()> {
+    let name = names.iter_mut().find(|n| *n == from).ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!(
+                "--sample {pair}: no sample {from} in the {file} file, or it is already paired"
+            ),
+        )
+    })?;
+    *name = to.to_string();
+    Ok(())
 }
 
 fn declare_types(header: &vcf::Header, types: &mut HashMap<String, Vec<String>>) {
