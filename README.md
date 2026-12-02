@@ -4,7 +4,7 @@
 
 Compares two VCF files record by record and field by field.
 
-Accuracy tools ([hap.py](https://github.com/Illumina/hap.py), [RTG vcfeval](https://github.com/RealTimeGenomics/rtg-tools), [Truvari](https://github.com/ACEnglish/truvari), [Aardvark](https://github.com/PacificBiosciences/aardvark)) score calls against a truth set.
+Accuracy tools ([hap.py](https://github.com/Illumina/hap.py), [RTG vcfeval](https://github.com/RealTimeGenomics/rtg-tools), [Truvari](https://github.com/ACEnglish/truvari), [Aardvark](https://github.com/PacificBiosciences/aardvark), [vcfcmp](https://github.com/brentp/vcfcmp)) score calls against a truth set.
 vcf-parity checks whether two VCFs carry the same records with the same values.
 It reads VCF files only: it does not run callers or read alignments.
 
