@@ -16,7 +16,7 @@ chr20  3000  C    <DEL>  .       record           missing_in_b  .            .
 | Column                       | Content                                                                                    |
 | ---------------------------- | ------------------------------------------------------------------------------------------ |
 | `chrom`, `pos`, `ref`, `alt` | record key, `.` for header and sample rows                                                 |
-| `sample`                     | sample name, `.` for site fields and header rows                                           |
+| `sample`                     | sample name, `A=B` for a `--sample` pair, `.` for site fields and header rows              |
 | `field`                      | `ID`, `QUAL`, `FILTER`, `INFO/<key>`, `FORMAT/<key>`, `record`, `sample`, or a header path |
 | `kind`                       | `differs`, `missing_in_a` or `missing_in_b`                                                |
 | `value_a`, `value_b`         | values in each file, `.` when absent; INFO flags have the value `true`                     |

@@ -4,6 +4,7 @@
 vcf-parity a.vcf.gz b.vcf.gz > discrepancies.tsv
 vcf-parity --tolerance QUAL=abs:0.01 --tolerance INFO/AF=rel:1e-6 a.vcf.gz b.vcf.gz
 vcf-parity --ignore header/fileDate --ignore ID a.vcf.gz b.vcf.gz
+vcf-parity --sample NA24385=HG002 a.vcf.gz b.vcf.gz
 vcf-parity @reruns.args a.vcf.gz b.vcf.gz
 vcf-parity --help
 vcf-parity --version
@@ -21,7 +22,15 @@ Records are matched on CHROM, POS, REF and ALT.
 Matched records are compared on ID, QUAL, FILTER, every INFO key, and every FORMAT key of the samples present in both files.
 ID and FILTER are compared as sets: order and repeats do not count, and their items are written in sorted order.
 Other values are compared as text unless a [tolerance](#tolerances) applies.
+Samples are paired by name; `--sample A=B` pairs sample `A` of the first file with sample `B` of the second, and can be repeated.
 Samples present in one file only are reported, not compared.
+
+Records written differently in the two files, for example a multiallelic record split into biallelic ones, or an indel aligned differently, do not match and appear as `missing_in_a` and `missing_in_b` rows.
+Normalize both files first to compare them:
+
+```console
+bcftools norm -m -any -f reference.fa a.vcf.gz -Oz -o a.norm.vcf.gz
+```
 
 ## Headers
 
@@ -87,6 +96,11 @@ An argument file keeps the `--ignore` and `--tolerance` options of one kind of c
 | `2`  | error        |
 
 A summary goes to stderr: records compared, records and samples in one file only, field differences, differences within tolerance, and header differences.
+To count differences by field:
+
+```console
+vcf-parity a.vcf.gz b.vcf.gz | tail -n +2 | cut -f 6 | sort | uniq -c | sort -rn
+```
 
 If a reader such as `head` closes stdout early, vcf-parity stops without a message or summary and exits with `1` if it found a difference, `0` otherwise.
 
