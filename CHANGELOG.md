@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - [#14](https://github.com/maxulysse/vcf-parity/pull/14) - `--sample A=B` to compare samples with different names
 
+### Changed
+
+- [#15](https://github.com/maxulysse/vcf-parity/pull/15) - CI: Dependabot with auto-merge, `cargo fmt` and `clippy` as prek hooks
+
 ## [0.2.1](https://github.com/maxulysse/vcf-parity/releases/tag/0.2.1) - Genbu God Cloth
 
 Genbu's Libra Cloth awakened as a God Cloth, or Kamui, the highest form a cloth can take.
